@@ -1,6 +1,6 @@
 # gelato
 
-gelato scans the lines added to a git repository for secrets: staged changes before a commit (`gelato pre-commit`) or the whole history (`gelato scan`). It reads [tartufo](https://github.com/godaddy/tartufo)'s `[tool.tartufo]` config and produces the same finding signatures, so a team using tartufo can switch without touching its `tartufo.toml`.
+gelato scans the lines added to a git repository for secrets: staged changes before a commit (`gelato pre-commit`) or the whole history (`gelato scan`). It is configured in `gelato.toml` or `pyproject.toml`. It also reads [tartufo](https://github.com/godaddy/tartufo)'s `[tool.tartufo]` config and produces the same finding signatures, so a team using tartufo can switch without touching its `tartufo.toml`.
 
 gelato is an independent implementation under the MIT License, written in Go. It is not a fork of tartufo and includes none of tartufo's code or data.
 
@@ -53,7 +53,18 @@ Exit codes: `0` when nothing is found, `1` when secrets are found, `2` for any o
 
 ## Configuration
 
-gelato reads the `[tool.tartufo]` table of `tartufo.toml`, or of `pyproject.toml` when there is no `tartufo.toml`, in the scanned repository, then every `--config` file. Supported keys:
+gelato uses the first of these that exists in the scanned repository:
+
+1. `[tool.gelato]` in `gelato.toml`
+2. `[tool.gelato]` in `pyproject.toml`
+3. `[tool.tartufo]` in `tartufo.toml`
+4. `[tool.tartufo]` in `pyproject.toml`
+
+They are not merged with each other. When a `[tool.gelato]` table is used and another config in the list is ignored, gelato prints a warning on stderr. A `gelato.toml` without a `[tool.gelato]` table is an error, and a `tartufo.toml` without a `[tool.tartufo]` table still keeps `[tool.tartufo]` in `pyproject.toml` from being read.
+
+Every `--config` file is then merged on top, in order. It can have any name and holds either a `[tool.gelato]` or a `[tool.tartufo]` table, not both.
+
+Both tables take the same keys:
 
 | Key | Type | Meaning |
 |---|---|---|
@@ -65,7 +76,8 @@ gelato reads the `[tool.tartufo]` table of `tartufo.toml`, or of `pyproject.toml
 | `exclude-signatures` | array of `{signature, reason}` | Suppress the findings with these signatures. |
 
 ```toml
-[tool.tartufo]
+# gelato.toml
+[tool.gelato]
 exclude-path-patterns = [
     {path-pattern = 'go\.sum$', reason = 'module checksums'},
 ]
@@ -77,7 +89,7 @@ exclude-signatures = [
 ]
 ```
 
-Any other key, a wrong type or an invalid regex is an error naming the file and key, for example `tartufo.toml: exclude-entropy-patterns[0].scope: unknown key`.
+Any other key, a wrong type or an invalid regex is an error naming the file and key, for example `gelato.toml: exclude-entropy-patterns[0].scope: unknown key`.
 
 ## Differences from tartufo
 
@@ -102,7 +114,7 @@ Any other key, a wrong type or an invalid regex is an error naming the file and 
        - id: gelato
    ```
 
-2. Keep `tartufo.toml` (or the `[tool.tartufo]` table in `pyproject.toml`) as it is. Existing `exclude-signatures` entries keep working.
+2. Keep `tartufo.toml` (or the `[tool.tartufo]` table in `pyproject.toml`) as it is. Existing `exclude-signatures` entries keep working. To switch to gelato's own config later, rename the file to `gelato.toml` and the table to `[tool.gelato]`; don't keep both, because only the gelato one is read.
 3. Run `gelato scan` once. Because the regex rules differ, expect some new regex findings; resolve each as `gelato scan --help` describes.
 4. If gelato rejects a key, remove it. gelato supports only the keys listed under [Configuration](#configuration); tartufo options such as `default-regexes`, `rule-patterns`, `git-rules-repo`, `git-rules-files`, `include-path-patterns`, `exclude-regex-patterns`, `entropy-sensitivity`, `scan-filenames`, `output-format`, `output-dir`, `verbose`, `quiet` and `color`, and the `match-type` and `scope` fields of `exclude-entropy-patterns`, are rejected as unknown keys.
 
