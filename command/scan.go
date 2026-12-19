@@ -49,8 +49,7 @@ func (*Scan) Help() string {
 }
 
 // AfterApply loads the configuration for the repository being scanned and
-// sets up the report written to w. Config warnings
-// go to stderr.
+// sets up the report written to w. Config warnings go to stderr.
 func (c *Scan) AfterApply(g *Globals, w io.Writer, stderr Stderr) error {
 	var err error
 
