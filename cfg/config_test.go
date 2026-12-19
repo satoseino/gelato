@@ -424,6 +424,14 @@ func TestLoadPrecedence(t *testing.T) {
 			},
 			wantErr: "gelato.toml: no [tool.gelato] table",
 		},
+		{
+			name: "pyproject.toml that can't be parsed, despite a valid tartufo.toml",
+			files: map[string]string{
+				"pyproject.toml": "invalid/syntax.toml",
+				"tartufo.toml":   "extra.toml",
+			},
+			wantErr: "pyproject.toml:2:9: toml: unexpected character U+000A at start of value",
+		},
 	}
 
 	for _, tt := range tests {

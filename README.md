@@ -114,7 +114,7 @@ Any other key, a wrong type or an invalid regex is an error naming the file and 
        - id: gelato
    ```
 
-2. Keep `tartufo.toml` (or the `[tool.tartufo]` table in `pyproject.toml`) as it is. Existing `exclude-signatures` entries keep working. To switch to gelato's own config later, rename the file to `gelato.toml` and the table to `[tool.gelato]`; don't keep both, because only the gelato one is read.
+2. Keep `tartufo.toml` (or the `[tool.tartufo]` table in `pyproject.toml`) as it is. Existing `exclude-signatures` entries keep working. gelato checks `pyproject.toml` for a `[tool.gelato]` table first, so a `pyproject.toml` that can't be parsed is an error even when `tartufo.toml` is valid. To switch to gelato's own config later, rename the file to `gelato.toml` and the table to `[tool.gelato]`; don't keep both, because only the gelato one is read.
 3. Run `gelato scan` once. Because the regex rules differ, expect some new regex findings; resolve each as `gelato scan --help` describes.
 4. If gelato rejects a key, remove it. gelato supports only the keys listed under [Configuration](#configuration); tartufo options such as `default-regexes`, `rule-patterns`, `git-rules-repo`, `git-rules-files`, `include-path-patterns`, `exclude-regex-patterns`, `entropy-sensitivity`, `scan-filenames`, `output-format`, `output-dir`, `verbose`, `quiet` and `color`, and the `match-type` and `scope` fields of `exclude-entropy-patterns`, are rejected as unknown keys.
 
