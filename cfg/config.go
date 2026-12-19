@@ -83,8 +83,8 @@ const (
 	tableGelato   = "gelato"
 	tableTartufo  = "tartufo"
 
-	// Keys of the `[tool.gelato]` and `[tool.tartufo]` tables and of its list entries, in their
-	// canonical spelling.
+	// Keys of both tables and of their list entries, in their canonical
+	// spelling.
 	keyRepoPath               = "repo-path"
 	keyRegex                  = "regex"
 	keyEntropy                = "entropy"

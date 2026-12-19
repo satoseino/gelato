@@ -27,9 +27,19 @@ To resolve a finding, first decide whether matched_string is a real secret.
 If it is, remove it from the file and rotate it at its issuer. Removing it from
 the file doesn't remove it from the repository's history.
 
-If it isn't, add one entry under [tool.tartufo] in tartufo.toml (or
-pyproject.toml), with a reason. The default choice suppresses exactly this
-string in this file:
+If it isn't, add one entry, with a reason, to the config the repository already
+uses, which is the first of these that exists:
+
+ 1. [tool.gelato] in gelato.toml
+ 2. [tool.gelato] in pyproject.toml
+ 3. [tool.tartufo] in tartufo.toml
+ 4. [tool.tartufo] in pyproject.toml
+
+Only that one is read, so adding a gelato config next to a tartufo one turns off
+every exclusion in the tartufo one. Create gelato.toml only when there is none
+of them.
+
+The default choice suppresses exactly this string in this file:
 
     exclude-signatures = [{signature = "<signature>", reason = "<why this is not a secret>"}]
 
