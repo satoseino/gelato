@@ -1,4 +1,4 @@
-[tool.tartufo]
+[tool.gelato]
 exclude-path-patterns = [
     {path-pattern = 'go\.sum$', reason = 'module checksums'},
     {path-pattern = 'detect/testdata/signatures\.json$', reason = 'Python-generated signature goldens'},
