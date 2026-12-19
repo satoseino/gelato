@@ -3,6 +3,7 @@ package command
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"strings"
@@ -10,12 +11,20 @@ import (
 	"golang.org/x/term"
 )
 
-// Globals holds the flags shared by every command.
-type Globals struct { //nolint:govet // fieldalignment: kong lists flags in field order.
-	Config       []string `help:"Read configuration from this file. Repeatable; list values are concatenated in order." name:"config" sep:"none" type:"path"`
-	NoColor      bool     `help:"Disable colored output."                                                                 name:"no-color"`
-	OutputFormat string   `default:"text" enum:"text,json" help:"Report format: \"text\" for people, or \"json\" for scripts and AI agents (exactly one JSON document on stdout). See \"gelato <command> --help\" for the JSON fields and how to resolve a finding." name:"output-format"`
-}
+type (
+	// Globals holds the flags shared by every command.
+	Globals struct { //nolint:govet // fieldalignment: kong lists flags in field order.
+		Config       []string `help:"Read configuration from this file. Repeatable; list values are concatenated in order." name:"config" sep:"none" type:"path"`
+		NoColor      bool     `help:"Disable colored output."                                                                 name:"no-color"`
+		OutputFormat string   `default:"text" enum:"text,json" help:"Report format: \"text\" for people, or \"json\" for scripts and AI agents (exactly one JSON document on stdout). See \"gelato <command> --help\" for the JSON fields and how to resolve a finding." name:"output-format"`
+	}
+
+	// Stderr is the stream for messages that aren't part of the report. It is a
+	// type of its own so that kong can inject it next to the report's io.Writer.
+	Stderr interface {
+		io.Writer
+	}
+)
 
 // formatJSON is the --output-format value that selects the JSON report.
 const formatJSON = "json"
@@ -35,6 +44,17 @@ func useColor(g *Globals, w io.Writer) bool {
 	f, ok := w.(*os.File)
 
 	return ok && term.IsTerminal(int(f.Fd()))
+}
+
+// warn prints each of warnings to w on a line of its own.
+func warn(w io.Writer, warnings []string) error {
+	for _, msg := range warnings {
+		if _, err := fmt.Fprintf(w, "gelato: warning: %s\n", msg); err != nil {
+			return fmt.Errorf("writing warning: %s", err.Error())
+		}
+	}
+
+	return nil
 }
 
 // findingHelp returns the guide to reading and resolving a finding that
@@ -80,9 +100,19 @@ from the file doesn't remove it from the repository's history.`)
 
 	b.WriteString(`
 
-If it isn't, add one entry under [tool.tartufo] in tartufo.toml (or
-pyproject.toml), with a reason. The default choice suppresses exactly this
-string in this file:
+If it isn't, add one entry, with a reason, to the config the repository
+already uses, which is the first of these that exists:
+
+  1. [tool.gelato] in gelato.toml
+  2. [tool.gelato] in pyproject.toml
+  3. [tool.tartufo] in tartufo.toml
+  4. [tool.tartufo] in pyproject.toml
+
+Only that one is read, so adding a gelato config next to a tartufo one turns
+off every exclusion in the tartufo one. Create gelato.toml only when there is
+none of them.
+
+The default choice suppresses exactly this string in this file:
 
     exclude-signatures = [{signature = "<signature>", reason = "<why this is not a secret>"}]
 

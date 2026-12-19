@@ -1,0 +1,7 @@
+[project]
+name = "example"
+
+[tool.gelato]
+exclude-signatures = [
+    {signature = 'pyproject-gelato-sig'},
+]

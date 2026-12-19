@@ -45,6 +45,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	return execute(&root, args, stdout, stderr,
 		kong.Bind(&root.Globals),
 		kong.BindTo(stdout, (*io.Writer)(nil)),
+		kong.BindTo(stderr, (*command.Stderr)(nil)),
 	)
 }
 

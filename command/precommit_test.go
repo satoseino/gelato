@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -92,7 +93,7 @@ func preCommit(t *testing.T, dir string, g *Globals) (string, error) {
 	var out bytes.Buffer
 
 	c := &PreCommit{}
-	if err := c.AfterApply(g, &out); err != nil {
+	if err := c.AfterApply(g, &out, io.Discard); err != nil {
 		t.Fatal(err)
 	}
 

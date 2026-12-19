@@ -9,7 +9,7 @@ Secret scanner for a single local git repository, distributed as a pre-commit ho
 - gelato is MIT-licensed and tartufo is GPL-2.0-only: port tartufo's *behavior*, never its code, comments, docs, tests, or data files (including `tartufo/tartufo/data/default_regexes.json`). The default regex rules (`detect/rules.go`) are our own; each cites the provider documentation for its format, and test fixtures are assembled from fragments at runtime so the repository never contains a token-shaped string.
 - Compatibility contract with existing tartufo users — changing any of these silently invalidates their `tartufo.toml`:
   - Signature: hex `blake2s("{matched_string}$${file_path}")`.
-  - Config: `[tool.tartufo]` in `tartufo.toml` then `pyproject.toml`; keys `repo-path`, `regex`, `entropy`, `exclude-path-patterns`, `exclude-entropy-patterns`, `exclude-signatures`.
+  - Config: `[tool.tartufo]` in `tartufo.toml` then `pyproject.toml`, used when the repository has no `[tool.gelato]` config (`gelato.toml`, then `pyproject.toml`), which takes precedence and is never merged with it; keys `repo-path`, `regex`, `entropy`, `exclude-path-patterns`, `exclude-entropy-patterns`, `exclude-signatures`.
   - Python `re` semantics on Go `regexp`: `re.match` is start-anchored, `findall` returns group 1 when a pattern has one group, string lengths and entropy count runes, not bytes.
 - Scan only added lines. Skip submodules (mode `160000`), deleted files, and binary files.
 - Parallelize by running independent read-only `git` processes over disjoint commit ranges and scanning chunks in a worker pool; sort results so output is deterministic.

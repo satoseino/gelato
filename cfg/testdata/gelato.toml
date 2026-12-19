@@ -1,0 +1,4 @@
+[tool.gelato]
+exclude-signatures = [
+    {signature = 'gelato-sig'},
+]
