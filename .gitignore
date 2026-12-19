@@ -7,3 +7,5 @@
 # Generated at release time by scripts/third-party-licenses.sh and GoReleaser.
 /THIRD_PARTY_LICENSES
 /dist/
+
+/.working-docs
