@@ -3,6 +3,7 @@ package command
 import (
 	"bytes"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -29,7 +30,7 @@ func scan(t *testing.T, dir, repoPath string, g *Globals) (string, error) {
 	var out bytes.Buffer
 
 	c := &Scan{RepoPath: repoPath}
-	if err := c.AfterApply(g, &out); err != nil {
+	if err := c.AfterApply(g, &out, io.Discard); err != nil {
 		t.Fatal(err)
 	}
 

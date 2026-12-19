@@ -1,0 +1,9 @@
+[tool.gelato]
+exclude-signatures = [
+    {signature = 'pyproject-gelato-sig'},
+]
+
+[tool.tartufo]
+exclude-signatures = [
+    {signature = 'pyproject-sig'},
+]

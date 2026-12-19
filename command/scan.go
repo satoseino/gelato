@@ -49,14 +49,19 @@ func (*Scan) Help() string {
 }
 
 // AfterApply loads the configuration for the repository being scanned and
-// sets up the report written to w.
-func (c *Scan) AfterApply(g *Globals, w io.Writer) error {
+// sets up the report written to w. Config warnings
+// go to stderr.
+func (c *Scan) AfterApply(g *Globals, w io.Writer, stderr Stderr) error {
 	var err error
 
 	c.out = newReporter(g, w)
-	c.cfg, err = cfg.Load(g.Config, c.RepoPath)
 
-	return err
+	c.cfg, err = cfg.Load(g.Config, c.RepoPath)
+	if err != nil {
+		return err
+	}
+
+	return warn(stderr, c.cfg.Warnings)
 }
 
 // Run scans every commit reachable from a branch, a remote-tracking branch

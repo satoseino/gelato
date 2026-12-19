@@ -104,6 +104,13 @@ func TestRun(t *testing.T) {
 			wantStderr: "gelato: error: tartufo.toml: exclude-signatures[0].note: unknown key\n",
 		},
 		{
+			name:       "pre-commit loads gelato.toml from the current directory",
+			files:      map[string]string{"gelato.toml": "invalid-gelato.toml", "tartufo.toml": "invalid.toml"},
+			args:       []string{"pre-commit"},
+			wantCode:   2,
+			wantStderr: "gelato: error: gelato.toml: exclude-signatures[0].note: unknown key\n",
+		},
+		{
 			name:       "scan loads tartufo.toml from the repo-path argument",
 			files:      map[string]string{"repo/tartufo.toml": "invalid.toml"},
 			args:       []string{"scan", "repo"},
@@ -252,6 +259,36 @@ func TestRunPreCommit(t *testing.T) {
 
 	if want := "All clear. No secrets detected.\n"; stdout.String() != want {
 		t.Errorf("stdout = %q, want %q", stdout.String(), want)
+	}
+}
+
+// TestRunConfigWarning checks that both commands report an ignored config on
+// stderr, leaving the report on stdout and the exit code alone.
+func TestRunConfigWarning(t *testing.T) {
+	repo := gittest.New(t)
+	repo.Write("a.txt", "one\n")
+	repo.Commit("init")
+	repo.Write("gelato.toml", "[tool.gelato]\n")
+	repo.Write("tartufo.toml", "[tool.tartufo]\nregex = false\n")
+	t.Chdir(repo.Dir)
+
+	for _, name := range []string{"pre-commit", "scan"} {
+		t.Run(name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+
+			if code := run([]string{name, "--no-color"}, &stdout, &stderr); code != 0 {
+				t.Errorf("exit code = %d, want 0", code)
+			}
+
+			if want := "All clear. No secrets detected.\n"; stdout.String() != want {
+				t.Errorf("stdout = %q, want %q", stdout.String(), want)
+			}
+
+			want := "gelato: warning: ignoring [tool.tartufo] in tartufo.toml because [tool.gelato] in gelato.toml takes precedence\n"
+			if stderr.String() != want {
+				t.Errorf("stderr = %q, want %q", stderr.String(), want)
+			}
+		})
 	}
 }
 

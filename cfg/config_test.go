@@ -299,6 +299,161 @@ func TestLoad(t *testing.T) {
 	}
 }
 
+// TestLoadPrecedence checks which repository config is used, and which
+// ignored ones are reported, by the signatures each fixture excludes.
+func TestLoadPrecedence(t *testing.T) {
+	const (
+		fromGelato          = "gelato-sig"
+		fromPyprojectGelato = "pyproject-gelato-sig"
+		fromTartufo         = "extra-sig"
+		fromPyproject       = "pyproject-sig"
+	)
+
+	tests := []struct {
+		files          map[string]string
+		name           string
+		wantErr        string
+		explicit       []string
+		wantSignatures []string
+		wantWarnings   []string
+	}{
+		{
+			name: "gelato.toml over everything",
+			files: map[string]string{
+				"gelato.toml":    "gelato.toml",
+				"pyproject.toml": "pyproject-both.toml",
+				"tartufo.toml":   "extra.toml",
+			},
+			wantSignatures: []string{fromGelato},
+			wantWarnings: []string{
+				"ignoring [tool.gelato] in pyproject.toml because [tool.gelato] in gelato.toml takes precedence",
+				"ignoring [tool.tartufo] in tartufo.toml because [tool.gelato] in gelato.toml takes precedence",
+				"ignoring [tool.tartufo] in pyproject.toml because [tool.gelato] in gelato.toml takes precedence",
+			},
+		},
+		{
+			name: "pyproject.toml gelato table over tartufo.toml",
+			files: map[string]string{
+				"pyproject.toml": "pyproject-gelato.toml",
+				"tartufo.toml":   "extra.toml",
+			},
+			wantSignatures: []string{fromPyprojectGelato},
+			wantWarnings: []string{
+				"ignoring [tool.tartufo] in tartufo.toml because [tool.gelato] in pyproject.toml takes precedence",
+			},
+		},
+		{
+			name:           "pyproject.toml gelato table over its tartufo table",
+			files:          map[string]string{"pyproject.toml": "pyproject-both.toml"},
+			wantSignatures: []string{fromPyprojectGelato},
+			wantWarnings: []string{
+				"ignoring [tool.tartufo] in pyproject.toml because [tool.gelato] in pyproject.toml takes precedence",
+			},
+		},
+		{
+			name: "tartufo.toml over pyproject.toml tartufo table, without a warning",
+			files: map[string]string{
+				"tartufo.toml":   "extra.toml",
+				"pyproject.toml": "pyproject.toml",
+			},
+			wantSignatures: []string{fromTartufo},
+		},
+		{
+			name: "empty gelato table selects the defaults",
+			files: map[string]string{
+				"gelato.toml":  "gelato-empty-table.toml",
+				"tartufo.toml": "extra.toml",
+			},
+			wantWarnings: []string{
+				"ignoring [tool.tartufo] in tartufo.toml because [tool.gelato] in gelato.toml takes precedence",
+			},
+		},
+		{
+			name: "ignored files without config or that can't be parsed",
+			files: map[string]string{
+				"gelato.toml":    "gelato.toml",
+				"pyproject.toml": "no-table.toml",
+				"tartufo.toml":   "invalid/syntax.toml",
+			},
+			wantSignatures: []string{fromGelato},
+		},
+		{
+			name: "explicit file merged after gelato.toml, not ignored",
+			files: map[string]string{
+				"gelato.toml":  "gelato.toml",
+				"tartufo.toml": "extra.toml",
+			},
+			explicit:       []string{"tartufo.toml"},
+			wantSignatures: []string{fromTartufo, fromGelato},
+		},
+		{
+			name: "explicit gelato.toml is also the repository's config",
+			files: map[string]string{
+				"gelato.toml":  "gelato.toml",
+				"tartufo.toml": "extra.toml",
+			},
+			explicit:       []string{"gelato.toml"},
+			wantSignatures: []string{fromGelato},
+			wantWarnings: []string{
+				"ignoring [tool.tartufo] in tartufo.toml because [tool.gelato] in gelato.toml takes precedence",
+			},
+		},
+		{
+			name: "explicit gelato.toml with a tartufo table still merges with tartufo.toml",
+			files: map[string]string{
+				"gelato.toml":  "pyproject.toml",
+				"tartufo.toml": "extra.toml",
+			},
+			explicit:       []string{"gelato.toml"},
+			wantSignatures: []string{fromTartufo, fromPyproject},
+		},
+		{
+			name: "explicit pyproject.toml with a tartufo table still merges with tartufo.toml",
+			files: map[string]string{
+				"pyproject.toml": "pyproject.toml",
+				"tartufo.toml":   "extra.toml",
+			},
+			explicit:       []string{"pyproject.toml"},
+			wantSignatures: []string{fromTartufo, fromPyproject},
+		},
+		{
+			name: "gelato.toml without its table",
+			files: map[string]string{
+				"gelato.toml":  "pyproject.toml",
+				"tartufo.toml": "extra.toml",
+			},
+			wantErr: "gelato.toml: no [tool.gelato] table",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			setup(t, tt.files)
+
+			c, err := cfg.Load(tt.explicit, ".")
+			if tt.wantErr != "" {
+				if got := errString(err); got != tt.wantErr {
+					t.Errorf("Load error:\n got %q\nwant %q", got, tt.wantErr)
+				}
+
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+
+			if got := summarize(c).ExcludeSignatures; !slices.Equal(got, tt.wantSignatures) {
+				t.Errorf("signatures = %q, want %q", got, tt.wantSignatures)
+			}
+
+			if !slices.Equal(c.Warnings, tt.wantWarnings) {
+				t.Errorf("warnings:\n got %q\nwant %q", c.Warnings, tt.wantWarnings)
+			}
+		})
+	}
+}
+
 func equal(a, b summary) bool {
 	return a.RepoPath == b.RepoPath &&
 		a.Regex == b.Regex &&
@@ -342,10 +497,15 @@ func TestLoadInvalid(t *testing.T) {
 		})
 
 		t.Run(fixture+"/target", func(t *testing.T) {
-			setup(t, map[string]string{"repo/tartufo.toml": fixture})
+			target := filepath.Join("repo", "tartufo.toml")
+			if strings.HasPrefix(filepath.Base(path), "gelato-") {
+				target = filepath.Join("repo", "gelato.toml")
+			}
+
+			setup(t, map[string]string{target: fixture})
 
 			_, err := cfg.Load(nil, "repo")
-			if got, want := errString(err), wantFor(filepath.Join("repo", "tartufo.toml")); got != want {
+			if got, want := errString(err), wantFor(target); got != want {
 				t.Errorf("Load error:\n got %q\nwant %q", got, want)
 			}
 		})
@@ -368,13 +528,19 @@ func TestLoadExplicitErrors(t *testing.T) {
 			name:     "no table",
 			files:    map[string]string{"no-table.toml": "no-table.toml"},
 			explicit: []string{"no-table.toml"},
-			want:     "no-table.toml: no [tool.tartufo] table",
+			want:     "no-table.toml: no [tool.gelato] or [tool.tartufo] table",
 		},
 		{
 			name:     "empty table",
 			files:    map[string]string{"empty-table.toml": "empty-table.toml"},
 			explicit: []string{"empty-table.toml"},
-			want:     "empty-table.toml: no [tool.tartufo] table",
+			want:     "empty-table.toml: no [tool.gelato] or [tool.tartufo] table",
+		},
+		{
+			name:     "both tables",
+			files:    map[string]string{"both.toml": "pyproject-both.toml"},
+			explicit: []string{"both.toml"},
+			want:     "both.toml: has both [tool.gelato] and [tool.tartufo] tables; keep one",
 		},
 		{
 			name: "merged scalars disable all analysis",

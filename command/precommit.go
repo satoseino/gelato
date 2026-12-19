@@ -23,14 +23,19 @@ func (*PreCommit) Help() string {
 }
 
 // AfterApply loads the configuration for the repository in the current
-// directory and sets up the report written to w.
-func (c *PreCommit) AfterApply(g *Globals, w io.Writer) error {
+// directory and sets up the report written to w. Config warnings go to
+// stderr.
+func (c *PreCommit) AfterApply(g *Globals, w io.Writer, stderr Stderr) error {
 	var err error
 
 	c.out = newReporter(g, w)
-	c.cfg, err = cfg.Load(g.Config, ".")
 
-	return err
+	c.cfg, err = cfg.Load(g.Config, ".")
+	if err != nil {
+		return err
+	}
+
+	return warn(stderr, c.cfg.Warnings)
 }
 
 // Run scans the staged changes and reports what it finds. It returns
